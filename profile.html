@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>내 프로필</title>
+  <style>
+    body { font-family: "Pretendard", sans-serif; background: #fafafa; text-align: center; }
+    .profile-pic { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 2px solid #ddd; }
+    .upload-btn { background: #3897f0; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; margin: 10px; }
+    .small-btn { background: #666; color: white; border: none; padding: 5px 10px; border-radius: 4px; font-size: 13px; cursor: pointer; }
+    .gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+    .gallery img { width: 180px; height: 180px; object-fit: cover; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h2>내 프로필</h2>
+  <div>
+    <img id="profilePic" class="profile-pic" src="https://via.placeholder.com/120" />
+    <br />
+    <input type="file" id="profileInput" accept="image/*" hidden />
+    <button id="changeProfileBtn" class="small-btn">프로필 변경</button>
+  </div>
+
+  <div id="userEmail" style="margin-top: 8px; font-weight: 600;"></div>
+
+  <div style="margin-top: 20px;">
+    <input type="file" id="photoInput" accept="image/*" hidden />
+    <button class="upload-btn" id="uploadPhotoBtn">사진 업로드</button>
+  </div>
+
+  <div class="gallery" id="gallery"></div>
+
+  <script type="module">
+    import { auth, db } from "./firebase.js";
+    import {
+      onAuthStateChanged,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+    import {
+      collection,
+      addDoc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+
+    const userEmailEl = document.getElementById("userEmail");
+    const uploadPhotoBtn = document.getElementById("uploadPhotoBtn");
+    const photoInput = document.getElementById("photoInput");
+    const profilePicEl = document.getElementById("profilePic");
+    const profileInput = document.getElementById("profileInput");
+    const changeProfileBtn = document.getElementById("changeProfileBtn");
+    const gallery = document.getElementById("gallery");
+
+    const FUNCTION_URL = "/.netlify/functions/upload"; // Netlify Function URL
+
+    let currentUser = null;
+
+    // 로그인 상태 감지
+    onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        alert("로그인이 필요합니다.");
+        location.href = "login.html";
+        return;
+      }
+      currentUser = user;
+      userEmailEl.textContent = user.email;
+      if (user.photoURL) profilePicEl.src = user.photoURL;
+    });
+
+    // ✅ 프로필 사진 변경
+    changeProfileBtn.addEventListener("click", () => profileInput.click());
+    profileInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file || !currentUser) return;
+
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const base64 = reader.result.split(",")[1];
+        const res = await fetch(FUNCTION_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageBase64: base64, fileName: file.name }),
+        });
+        const data = await res.json();
+        if (data.url) {
+          await updateProfile(currentUser, { photoURL: data.url });
+          profilePicEl.src = data.url;
+          alert("프로필 사진이 변경되었습니다!");
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // ✅ 일반 사진 업로드
+    uploadPhotoBtn.addEventListener("click", () => photoInput.click());
+    photoInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file || !currentUser) return;
+
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const base64 = reader.result.split(",")[1];
+        const res = await fetch(FUNCTION_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageBase64: base64, fileName: file.name }),
+        });
+        const data = await res.json();
+        if (data.url) {
+          await addDoc(collection(db, "photos"), {
+            uid: currentUser.uid,
+            email: currentUser.email,
+            imageUrl: data.url,
+            timestamp: serverTimestamp()
+          });
+          addPhotoToGallery(data.url);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function addPhotoToGallery(url) {
+      const img = document.createElement("img");
+      img.src = url;
+      gallery.prepend(img);
+    }
+  </script>
+</body>
+</html>

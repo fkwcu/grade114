@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>로그인 / 회원가입</title>
+  <style>
+    body {
+      font-family: 'Pretendard', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background: #fafafa;
+    }
+    h2 { margin-bottom: 20px; }
+    input {
+      margin: 5px;
+      padding: 10px;
+      width: 250px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      margin: 5px;
+      padding: 10px 20px;
+      border: none;
+      background-color: #007bff;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover { background-color: #0056b3; }
+  </style>
+</head>
+<body>
+  <h2>로그인 / 회원가입</h2>
+  <input id="email" type="email" placeholder="이메일">
+  <input id="password" type="password" placeholder="비밀번호 (6자 이상)">
+  <button id="signupBtn" type="button">회원가입</button>
+  <button id="loginBtn" type="button">로그인</button>
+
+  <script type="module">
+    // Firebase 모듈 불러오기
+    import { auth } from "./firebase.js";
+    import {
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+
+    const email = document.getElementById("email");
+    const password = document.getElementById("password");
+    const signupBtn = document.getElementById("signupBtn");
+    const loginBtn = document.getElementById("loginBtn");
+
+    // ✅ 회원가입 버튼
+    signupBtn.onclick = async () => {
+      if (!email.value || !password.value) {
+        alert("이메일과 비밀번호를 입력하세요.");
+        return;
+      }
+      try {
+        await createUserWithEmailAndPassword(auth, email.value, password.value);
+        alert("회원가입 성공! 이제 로그인하세요.");
+      } catch (e) {
+        alert("회원가입 실패: " + e.message);
+      }
+    };
+
+    // ✅ 로그인 버튼
+    loginBtn.onclick = async () => {
+      if (!email.value || !password.value) {
+        alert("이메일과 비밀번호를 입력하세요.");
+        return;
+      }
+      try {
+        await signInWithEmailAndPassword(auth, email.value, password.value);
+        alert("로그인 성공!");
+        location.href = "profile.html";
+      } catch (e) {
+        if (e.code === "auth/invalid-credential" || e.code === "auth/user-not-found") {
+          alert("로그인 실패: 잘못된 이메일 또는 비밀번호입니다.");
+        } else {
+          alert("로그인 실패: " + e.message);
+        }
+      }
+    };
+
+    // ✅ 로그인 유지 (자동 로그인)
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        console.log("이미 로그인된 사용자:", user.email);
+        // 자동 로그인 상태라면 바로 profile.html로 이동
+        // location.href = "profile.html";
+      }
+    });
+  </script>
+</body>
+</html>
